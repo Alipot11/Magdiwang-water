@@ -121,6 +121,12 @@ body.portal { background: linear-gradient(180deg, var(--deep) 0, var(--deep) 220
 .portal-top { flex-wrap: wrap; }
 .portal-top .logo { height: 60px; }
 
+/* two-row top bar: identity on top, links below */
+.topbar-inner { row-gap: .3rem; }
+.brand { order: 1; font-size: 1.05rem; }
+.topbar-user { order: 2; margin-left: auto; }
+.topbar-nav { order: 3; flex: 1 0 100%; border-top: 1px solid rgba(255, 255, 255, .18); padding-top: .4rem; }
+
 /* login */
 .login-wrap { max-width: 380px; margin: 8vh auto 0; padding: 0 1rem; }
 
