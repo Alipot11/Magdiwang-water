@@ -43,6 +43,10 @@ export function parseWholePesos(v, { min = 0, max = 100000000 } = {}) {
   return typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max ? v : null;
 }
 
+export const SURCHARGE_PERCENT = 10;
+// 10% of the unpaid water charges carried over from previous months, in whole pesos.
+export const surchargeFor = (base) => Math.round((Number(base) || 0) * SURCHARGE_PERCENT / 100);
+
 export function isDate(s) {
   if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
   const [y, m, d] = s.split('-').map(Number);

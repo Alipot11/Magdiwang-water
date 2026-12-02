@@ -11,6 +11,7 @@
   <button class="btn" type="submit">Load customers without a bill</button><div id="sheet_msg" role="alert" hidden></div></form>
 <div id="sheet_card" class="card" hidden>
   <div class="row"><div class="grow"><label for="filter">Filter by meter or name</label><input id="filter" placeholder="Type to filter"></div>
+    <p class="small muted">Only rows with a current reading are posted. A customer’s first-ever bill also needs a previous (starting) reading. Surcharge is pre-filled as 10% of the unpaid water charges from previous months; you can change it before posting.</p>
     <button class="btn" id="post_btn" type="button">Post filled bills</button><a class="btn secondary" id="print_link" href="#" target="_blank">Print bills for this month</a></div>
   <p class="small muted">Only rows with a current reading are posted. A customer’s first-ever bill also needs a previous (starting) reading.</p>
   <div id="post_msg" role="alert" hidden></div><div id="sheet"></div></div>

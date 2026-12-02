@@ -47,7 +47,7 @@ function start() {
     const input = (extra = {}) => h('input', { type: 'number', min: '0', step: '1', inputmode: 'numeric', ...extra });
     r.el.curr = input({ 'aria-label': `Current reading for meter ${r.meter_id}` });
     r.el.amount = input({ 'aria-label': `Amount for meter ${r.meter_id}` });
-    r.el.sur = input({ value: '0', 'aria-label': `Surcharge for meter ${r.meter_id}` });
+    r.el.sur = input({ value: String(r.suggested_surcharge ?? 0), 'aria-label': `Surcharge for meter ${r.meter_id}` });
     r.el.pre = r.prev_reading === null ? input({ title: 'First bill: enter the starting reading', 'aria-label': `Starting reading for meter ${r.meter_id}` }) : null;
     r.el.use = h('td', { class: 'num', text: '—' });
     r.el.total = h('td', { class: 'num', text: '—' });

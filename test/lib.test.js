@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normName, cleanText, parseMeterId, parseWholePesos, parsePhone, isDate, isPeriod, todayPH, lastPeriods } from '../src/lib/util.js';
+import { normName, cleanText, parseMeterId, parseWholePesos, parsePhone, isDate, isPeriod, todayPH, lastPeriods, surchargeFor } from '../src/lib/util.js';
 import { hashPassword, verifyPassword, passwordProblem, DUMMY_HASH } from '../src/lib/password.js';
 
 test('normName ignores case, accents and extra spaces', () => {
@@ -58,4 +58,12 @@ test('password strength rules', () => {
 test('Philippine mobile numbers', () => {
   for (const ok of ['09171234567', '+639171234567', '639171234567', '0917 123 4567', '0917-123-4567']) assert.equal(parsePhone(ok), '+639171234567', ok);
   for (const bad of ['0817123456', '091712345678', '+14155550123', '12345', '', null, 9171234567]) assert.equal(parsePhone(bad), null, String(bad));
+});
+
+test('surcharge is 10% of unpaid water charges from previous months', () => {
+  assert.equal(surchargeFor(0), 0);
+  assert.equal(surchargeFor(null), 0);
+  assert.equal(surchargeFor(1000), 100);   // Oct + Nov unpaid -> December surcharge
+  assert.equal(surchargeFor(1500), 150);   // Oct + Nov + Dec unpaid -> January surcharge
+  assert.equal(surchargeFor(295), 30);     // 29.5 rounds up to a whole peso
 });

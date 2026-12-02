@@ -2,12 +2,14 @@ import { Hono } from 'hono';
 import { ADMIN_ONLY, ALL_STAFF } from '../middleware.js';
 import { BARANGAYS } from '../lib/constants.js';
 import { sendQueued, billMessage } from '../lib/sms.js';
-import { fail, readJson, parseMeterId, parseId, parseWholePesos, isDate, isPeriod, scopeBarangay } from '../lib/util.js';
+import { fail, readJson, parseMeterId, parseId, parseWholePesos, isDate, isPeriod, scopeBarangay, surchargeFor } from '../lib/util.js';
 
 const bills = new Hono();
 const MAX_ROWS = 50;   // keeps each request well inside D1's per-invocation query limits
 
 // Active customers with no bill yet for the period, with the previous reading filled in.
+// owed           = total unpaid balance of earlier months (shown in the Balance column)
+// surcharge_base = unpaid WATER CHARGES of earlier months (surcharges already added are not charged a surcharge again)
 bills.get('/sheet', ADMIN_ONLY, async (c) => {
   const period = c.req.query('period');
   if (!isPeriod(period)) return fail(c, 400, 'Choose a billing month.');
@@ -16,18 +18,25 @@ bills.get('/sheet', ADMIN_ONLY, async (c) => {
     `SELECT c.meter_id, c.first_name, c.last_name, c.barangay, c.sitio,
             (SELECT b.curr_reading FROM bills b WHERE b.meter_id = c.meter_id AND b.billing_period < ?1
              ORDER BY b.billing_period DESC LIMIT 1) AS prev_reading,
-            o.owed, o.owed_from, o.owed_to
+            o.owed, o.surcharge_base, o.owed_from, o.owed_to
      FROM customers c
-     LEFT JOIN (SELECT meter_id, SUM(balance) AS owed, MIN(billing_period) AS owed_from, MAX(billing_period) AS owed_to
+     LEFT JOIN (SELECT meter_id,
+                       SUM(balance) AS owed,
+                       SUM(MIN(balance, amount)) AS surcharge_base,
+                       MIN(billing_period) AS owed_from, MAX(billing_period) AS owed_to
                 FROM bill_balances WHERE balance > 0 AND billing_period < ?1 GROUP BY meter_id) o ON o.meter_id = c.meter_id
      WHERE c.is_active = 1 AND (?2 IS NULL OR c.barangay = ?2)
        AND NOT EXISTS (SELECT 1 FROM bills b WHERE b.meter_id = c.meter_id AND b.billing_period = ?1)
      ORDER BY c.barangay, c.last_name_norm, c.first_name_norm LIMIT 500`
   ).bind(period, barangay).all();
-  return c.json({ success: true, rows: results });
+  return c.json({
+    success: true,
+    rows: results.map((r) => ({ ...r, suggested_surcharge: surchargeFor(r.surcharge_base) })),
+  });
 });
 
 // Post up to 50 bills at once. The server computes consumption and totals itself.
+// If a row's surcharge is left blank, the server computes it: 10% of the unpaid water charges of earlier months.
 bills.post('/bulk', ADMIN_ONLY, async (c) => {
   const body = await readJson(c);
   if (!body || !isPeriod(body.period) || !isDate(body.duedate) || !Array.isArray(body.rows)) {
@@ -40,15 +49,18 @@ bills.post('/bulk', ADMIN_ONLY, async (c) => {
   const meters = body.rows.map((r) => parseMeterId(r?.meter_id));
   const known = meters.filter(Boolean);
   const prevMap = new Map();
+  const baseMap = new Map();
   if (known.length) {
     const marks = known.map(() => '?').join(',');
     const { results } = await db.prepare(
       `SELECT c.meter_id,
               (SELECT b.curr_reading FROM bills b WHERE b.meter_id = c.meter_id AND b.billing_period < ?
-               ORDER BY b.billing_period DESC LIMIT 1) AS prev
+               ORDER BY b.billing_period DESC LIMIT 1) AS prev,
+              (SELECT COALESCE(SUM(MIN(bb.balance, bb.amount)), 0) FROM bill_balances bb
+               WHERE bb.meter_id = c.meter_id AND bb.balance > 0 AND bb.billing_period < ?) AS surcharge_base
        FROM customers c WHERE c.meter_id IN (${marks})`
-    ).bind(body.period, ...known).all();
-    for (const r of results) prevMap.set(r.meter_id, r.prev);
+    ).bind(body.period, body.period, ...known).all();
+    for (const r of results) { prevMap.set(r.meter_id, r.prev); baseMap.set(r.meter_id, r.surcharge_base); }
   }
 
   const results = [];
@@ -63,7 +75,9 @@ bills.post('/bulk', ADMIN_ONLY, async (c) => {
     const pre = prevOnFile ?? parseWholePesos(row.pre_reading);   // first bill: starting reading comes from the form
     const curr = parseWholePesos(row.curr_reading);
     const amount = parseWholePesos(row.amount);
-    const surcharge = row.surcharge === '' || row.surcharge == null ? 0 : parseWholePesos(row.surcharge);
+    const surcharge = row.surcharge === '' || row.surcharge == null
+      ? surchargeFor(baseMap.get(meter))
+      : parseWholePesos(row.surcharge);
     if (pre === null) return err('Enter the previous reading (this is the first bill).');
     if (curr === null) return err('Current reading must be a whole number.');
     if (curr < pre) return err(`Current reading (${curr}) is lower than the previous reading (${pre}).`);
