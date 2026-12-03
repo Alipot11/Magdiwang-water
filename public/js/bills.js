@@ -38,7 +38,7 @@ function start() {
 
   function render() {
     f('sheet').replaceChildren(rows.length ? h('div', { class: 'table-wrap' }, h('table', {},
-      h('thead', {}, h('tr', {}, ['Meter', 'Name', 'Barangay', "Balance", 'Previous Reading', 'Current Reading', 'Cubic Meter (m³)', 'Amount ₱', 'Surcharge ₱', 'Total ₱', ''].map((t) => h('th', { text: t })))),
+      h('thead', {}, h('tr', {}, ['Meter', 'Name', 'Barangay', 'Previous Balance', 'Previous Reading', 'Current Reading', 'Cubic Meter (m³)', 'Amount ₱', 'Surcharge ₱', 'Total Due ₱', ''].map((t) => h('th', { text: t })))),
       h('tbody', {}, rows.map(rowEl)))) : h('div', { class: 'empty', text: 'Nothing to post.' }));
     applyFilter();
   }
@@ -50,13 +50,14 @@ function start() {
     r.el.sur = input({ value: String(r.suggested_surcharge ?? 0), 'aria-label': `Surcharge for meter ${r.meter_id}` });
     r.el.pre = r.prev_reading === null ? input({ title: 'First bill: enter the starting reading', 'aria-label': `Starting reading for meter ${r.meter_id}` }) : null;
     r.el.use = h('td', { class: 'num', text: '—' });
-    r.el.total = h('td', { class: 'num', text: '—' });
+    r.el.total = h('td', { class: 'num strong', text: '—' });
     r.el.status = h('td', { class: 'small' });
     const recalc = () => {
       const pre = r.prev_reading ?? num(r.el.pre.value), curr = num(r.el.curr.value);
       r.el.use.textContent = pre !== null && curr !== null ? String(curr - pre) : '—';
       r.el.use.className = `num${pre !== null && curr !== null && curr < pre ? ' bad' : ''}`;
-      r.el.total.textContent = num(r.el.amount.value) !== null ? String(num(r.el.amount.value) + (num(r.el.sur.value) || 0)) : '—';
+      const amt = num(r.el.amount.value);
+      r.el.total.textContent = amt !== null ? String((r.owed || 0) + amt + (num(r.el.sur.value) || 0)) : '—';
     };
     [r.el.curr, r.el.amount, r.el.sur, r.el.pre].forEach((i) => i && i.addEventListener('input', recalc));
     r.tr = h('tr', { 'data-key': `${r.meter_id} ${r.first_name} ${r.last_name}`.toLowerCase() },

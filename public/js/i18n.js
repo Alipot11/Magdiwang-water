@@ -24,7 +24,8 @@ const DICT = {
     cat_no_water: 'No water supply', cat_leak: 'Leak or damaged pipe', cat_billing: 'Billing concern', cat_meter: 'Meter problem', cat_other: 'Other',
     send: 'Send complaint', sent: 'Thank you. Your complaint was received.', back: 'Back to account lookup',
     details_help: 'At least 10 characters. Include the sitio or landmark if it is a leak or outage.',
-    statement: 'Statement of Account', name: 'Name', address: 'Address'
+    statement: 'Statement of Account', name: 'Name', address: 'Address',
+    surcharge: 'Surcharge on previous balance'
   },
   fil: {
     site: 'Magdiwang Water Supply System',
@@ -51,6 +52,7 @@ const DICT = {
     send: 'Ipadala ang reklamo', sent: 'Salamat. Natanggap na ang iyong reklamo.', back: 'Bumalik sa pag-check ng account',
     details_help: 'Hindi bababa sa 10 karakter. Isama ang sitio o palatandaan kung tagas o walang tubig.',
     statement: 'Statement of Account', name: 'Pangalan', address: 'Tirahan',
+    surcharge: 'Surcharge on previous balance'
   },
 };
 

@@ -156,3 +156,5 @@ body.portal { background: linear-gradient(180deg, var(--deep) 0, var(--deep) 220
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 .bad { color: var(--bad); font-weight: 700; }
+
+td.strong { font-weight: 700; }

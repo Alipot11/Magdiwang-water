@@ -10,11 +10,19 @@ const plain = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').
 const php = (n) => `PHP ${Number(n).toLocaleString('en-US')}`;
 
 // b: a row from bill_balances (meter_id, billing_period, tcmeter, bill_amount, duedate)
-export const billMessage = (b, portal = '') =>
-  `Magdiwang Water Supply System: Good day, ${plain(b.first_name)} ${plain(b.last_name)}! ` +
-  `Your ${monthYear(b.billing_period)} water bill (Meter ${b.meter_id}) is ${php(b.bill_amount)}, due ${mdy(b.duedate)}. ` +
-  `Kindly pay on or before the due date. From Magdiwang Municipal Treasurer Office. Thank you!` +
-  (portal ? ` Details: ${portal}` : '');
+export const billMessage = (b, portal = '') => {
+  const prev = Number(b.prev_balance) || 0;
+  const head = `Magdiwang Water Supply System: Good day, ${plain(b.first_name)} ${plain(b.last_name)}! `;
+  const tail = ` From Magdiwang Municipal Treasurer Office. Thank you!` + (portal ? ` Details: ${portal}` : '');
+  if (prev > 0) {
+    return head +
+      `Your ${monthYear(b.billing_period)} bill (Meter ${b.meter_id}): water ${php(b.amount)} + surcharge ${php(b.surcharge)} + previous balance ${php(prev)} = ` +
+      `TOTAL DUE ${php(prev + b.balance)}, due ${mdy(b.duedate)}.` + tail;
+  }
+  return head +
+    `Your ${monthYear(b.billing_period)} water bill (Meter ${b.meter_id}) is ${php(b.bill_amount)}, due ${mdy(b.duedate)}. ` +
+    `Kindly pay on or before the due date.` + tail;
+};
 
 // p: a row from payment_details plus bill_balance (meter_id, amount_paid, billing_period, receipt_no, bill_balance)
 export const paymentMessage = (p) =>

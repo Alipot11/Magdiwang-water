@@ -106,9 +106,11 @@ bills.post('/bulk', ADMIN_ONLY, async (c) => {
 bills.get('/print', ALL_STAFF, async (c) => {
   const scope = scopeBarangay(c.get('user'), c.req.query('barangay'));
   const billId = c.req.query('bill_id');
-  const sql = `SELECT bb.*, c.first_name, c.last_name, c.barangay, c.sitio
-               FROM bill_balances bb JOIN customers c ON c.meter_id = bb.meter_id
-               WHERE (? IS NULL OR c.barangay = ?)`;
+    const sql = `SELECT bb.*, c.first_name, c.last_name, c.barangay, c.sitio,
+                    (SELECT COALESCE(SUM(x.balance), 0) FROM bill_balances x
+                     WHERE x.meter_id = bb.meter_id AND x.billing_period < bb.billing_period) AS prev_balance
+             FROM bill_balances bb JOIN customers c ON c.meter_id = bb.meter_id
+             WHERE (? IS NULL OR c.barangay = ?)`;
   let stmt;
   if (billId !== undefined) {
     const id = parseId(billId);
@@ -127,14 +129,13 @@ bills.get('/sms', ADMIN_ONLY, async (c) => {
   const period = c.req.query('period');
   if (!isPeriod(period)) return fail(c, 400, 'Choose a billing month.');
   const barangay = BARANGAYS.includes(c.req.query('barangay')) ? c.req.query('barangay') : null;
-  const { results } = await c.env.DB.prepare(
-    `SELECT bb.bill_id, bb.meter_id, bb.bill_amount, bb.balance, c.first_name, c.last_name, c.barangay, c.phone, c.sms_opt_in, s.status AS sms_status
-     FROM bill_balances bb
-     JOIN customers c ON c.meter_id = bb.meter_id
-     LEFT JOIN sms_outbox s ON s.bill_id = bb.bill_id
-     WHERE bb.billing_period = ?1 AND (?2 IS NULL OR c.barangay = ?2)
-     ORDER BY c.barangay, c.last_name_norm, c.first_name_norm LIMIT 300`
-  ).bind(period, barangay).all();
+    const b = await c.env.DB.prepare(
+    `SELECT bb.bill_id, bb.meter_id, bb.billing_period, bb.tcmeter, bb.amount, bb.surcharge, bb.bill_amount, bb.duedate, bb.balance,
+            (SELECT COALESCE(SUM(x.balance), 0) FROM bill_balances x
+             WHERE x.meter_id = bb.meter_id AND x.billing_period < bb.billing_period) AS prev_balance,
+            c.first_name, c.last_name, c.phone, c.sms_opt_in
+     FROM bill_balances bb JOIN customers c ON c.meter_id = bb.meter_id WHERE bb.bill_id = ?`
+  ).bind(id).first();
   return c.json({ success: true, bills: results });
 });
 

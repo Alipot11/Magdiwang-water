@@ -30,14 +30,19 @@ function start() {
       f('account').hidden = false;
       f('account').replaceChildren(
         h('div', { class: 'card' }, h('h2', { text: `${c.first_name} ${c.last_name} · Meter ${c.meter_id}` }),
-          h('p', { class: 'muted', text: `${address(c.barangay, c.sitio)} · Total balance ${peso(owing)}` }),
+          h('p', { class: 'muted', text: address(c.barangay, c.sitio) }),
+          h('p', {}, 'Total amount due: ', h('strong', { text: peso(owing) })),
           c.is_active ? null : h('div', { class: 'msg warn', text: 'This account is inactive. Payments cannot be recorded until an administrator reactivates it.' })),
         h('div', { class: 'card' }, h('h3', { text: 'Bills' }), table([
           { label: 'Month', render: (b) => fmtPeriod(b.billing_period) }, { label: 'Due', render: (b) => fmtDate(b.duedate) },
-          { label: 'Total', num: true, render: (b) => peso(b.bill_amount) }, { label: 'Paid', num: true, render: (b) => peso(b.total_paid) },
+          { label: 'Water charge', num: true, render: (b) => peso(b.amount) },
+          { label: 'Surcharge', num: true, render: (b) => peso(b.surcharge) },
+          { label: 'Bill total', num: true, render: (b) => peso(b.bill_amount) },
+          { label: 'Paid', num: true, render: (b) => peso(b.total_paid) },
           { label: 'Balance', num: true, render: (b) => peso(b.balance) }, { label: 'Status', render: (b) => statusBadge(b.status) },
           { label: '', render: (b) => (b.balance > 0 && c.is_active ? h('button', { class: 'btn small', type: 'button', text: 'Record payment', onclick: () => payForm(c, b) }) : '') }],
-          d.bills, 'No bills yet.')),
+          d.bills, 'No bills yet.'),
+          h('p', { class: 'small muted', text: 'The surcharge is 10% of the unpaid water charges of earlier months and is added to the newest bill. Total amount due is the sum of all balances. Collect the oldest bill first.' })),
         h('div', { id: 'pay_slot' }),
         h('div', { class: 'card' }, h('h3', { text: 'Payments' }), table([
           { label: 'Receipt', key: 'receipt_no' }, { label: 'Date', render: (p) => fmtDate(p.payment_date) }, { label: 'For', render: (p) => fmtPeriod(p.billing_period) },
